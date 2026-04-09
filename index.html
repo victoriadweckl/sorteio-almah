@@ -1,0 +1,755 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sorteio - Almah</title>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Montserrat:wght@400;600;700;900&family=Poppins:wght@400;600;700&display=swap');
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Montserrat', 'Segoe UI', sans-serif;
+            min-height: 100vh;
+            background: #1a1333;
+            color: #fff;
+            display: flex;
+            flex-direction: column;
+            overflow-x: hidden;
+        }
+
+        canvas#confetti-canvas {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 1000;
+        }
+
+        /* ---- Layout ---- */
+        .layout {
+            display: flex;
+            height: 100vh;
+            width: 100%;
+            overflow: hidden;
+        }
+
+        /* ---- Sidebar (CSV + Participantes) ---- */
+        .sidebar {
+            width: 300px;
+            min-width: 260px;
+            background: #150f28;
+            border-right: 1px solid rgba(255,255,255,0.06);
+            padding: 24px 20px;
+            display: flex;
+            flex-direction: column;
+            gap: 16px;
+            height: 100vh;
+            overflow: hidden;
+        }
+
+        .sidebar-header {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 6px;
+            margin-bottom: 8px;
+            padding: 10px 0 16px;
+            border-bottom: 1px solid rgba(255,255,255,0.06);
+        }
+
+        .sidebar-header .logo-img {
+            width: 120px;
+            height: auto;
+            mix-blend-mode: screen;
+        }
+
+        .sidebar-header .logo-subtitle {
+            font-family: 'Poppins', sans-serif;
+            font-weight: 600;
+            font-size: 0.85rem;
+            letter-spacing: 3px;
+            text-transform: uppercase;
+            color: rgba(255,255,255,0.45);
+        }
+
+        .section-label {
+            font-size: 0.7rem;
+            font-weight: 700;
+            letter-spacing: 2.5px;
+            text-transform: uppercase;
+            color: rgba(255,255,255,0.35);
+            margin-bottom: 6px;
+        }
+
+        /* Upload compact */
+        .upload-area {
+            border: 1.5px dashed rgba(232, 93, 38, 0.4);
+            border-radius: 12px;
+            padding: 16px 14px;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            position: relative;
+            background: rgba(232, 93, 38, 0.05);
+        }
+
+        .upload-area:hover {
+            border-color: #e85d26;
+            background: rgba(232, 93, 38, 0.1);
+        }
+
+        .upload-area input[type="file"] {
+            position: absolute;
+            inset: 0;
+            opacity: 0;
+            cursor: pointer;
+        }
+
+        .upload-area .upload-label {
+            font-size: 0.8rem;
+            font-weight: 600;
+            color: #e85d26;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+        }
+
+        .upload-area .upload-label svg {
+            width: 18px;
+            height: 18px;
+        }
+
+        .upload-area .upload-sub {
+            font-size: 0.65rem;
+            opacity: 0.4;
+            margin-top: 4px;
+        }
+
+        .file-info {
+            padding: 8px 12px;
+            background: rgba(232, 93, 38, 0.12);
+            border-radius: 8px;
+            font-size: 0.72rem;
+            color: #e85d26;
+            display: none;
+            font-weight: 600;
+        }
+
+        .file-info.visible {
+            display: block;
+        }
+
+        /* Participants list */
+        .participants-list {
+            flex: 1;
+            overflow-y: auto;
+            padding-right: 4px;
+            min-height: 0;
+        }
+
+        .participants-list::-webkit-scrollbar {
+            width: 3px;
+        }
+
+        .participants-list::-webkit-scrollbar-thumb {
+            background: rgba(232, 93, 38, 0.3);
+            border-radius: 3px;
+        }
+
+        .participant-item {
+            padding: 8px 12px;
+            border-radius: 8px;
+            margin-bottom: 3px;
+            background: rgba(255, 255, 255, 0.03);
+            font-size: 0.8rem;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            transition: background 0.2s;
+        }
+
+        .participant-item:hover {
+            background: rgba(255, 255, 255, 0.06);
+        }
+
+        .participant-item .num {
+            color: #e85d26;
+            font-size: 0.65rem;
+            font-weight: 700;
+            min-width: 20px;
+            opacity: 0.6;
+        }
+
+        .participant-item.drawn {
+            opacity: 0.25;
+            text-decoration: line-through;
+        }
+
+        #participantsList {
+            flex: 1;
+            min-height: 0;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        .empty-state {
+            text-align: center;
+            padding: 30px 0;
+            opacity: 0.2;
+            font-size: 0.8rem;
+        }
+
+        .participant-count {
+            font-size: 0.7rem;
+            color: rgba(255,255,255,0.3);
+            text-align: center;
+            padding: 6px 0;
+        }
+
+        /* ---- Main (Sorteio) ---- */
+        .main {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            padding: 40px;
+            position: relative;
+            background: radial-gradient(ellipse at center, #231a42 0%, #1a1333 70%);
+            height: 100vh;
+            overflow-y: auto;
+        }
+
+        /* Decorative shapes */
+        .main::before {
+            content: '';
+            position: absolute;
+            top: -120px;
+            right: -120px;
+            width: 400px;
+            height: 400px;
+            background: #e85d26;
+            border-radius: 50%;
+            opacity: 0.04;
+            pointer-events: none;
+        }
+
+        .main::after {
+            content: '';
+            position: absolute;
+            bottom: -80px;
+            left: -80px;
+            width: 300px;
+            height: 300px;
+            background: #e85d26;
+            border-radius: 50%;
+            opacity: 0.03;
+            pointer-events: none;
+        }
+
+        .sorteio-wrapper {
+            position: relative;
+            z-index: 1;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            width: 100%;
+            max-width: 700px;
+        }
+
+        .main-title {
+            font-family: 'Poppins', sans-serif;
+            font-size: 1rem;
+            font-weight: 600;
+            letter-spacing: 4px;
+            text-transform: uppercase;
+            color: rgba(255,255,255,0.3);
+            margin-bottom: 40px;
+        }
+
+        .sorteio-display {
+            min-height: 280px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin-bottom: 40px;
+            width: 100%;
+        }
+
+        .sorteio-display .placeholder {
+            font-size: 1.1rem;
+            opacity: 0.2;
+            font-weight: 400;
+            text-align: center;
+        }
+
+        .countdown {
+            font-size: 12rem;
+            font-weight: 900;
+            animation: countPulse 0.6s ease-out;
+            color: #e85d26;
+            line-height: 1;
+            text-shadow: 0 0 80px rgba(232, 93, 38, 0.4);
+        }
+
+        @keyframes countPulse {
+            0% { transform: scale(2.5); opacity: 0; }
+            60% { transform: scale(0.95); opacity: 1; }
+            100% { transform: scale(1); opacity: 1; }
+        }
+
+        .winner-label {
+            font-size: 0.75rem;
+            text-transform: uppercase;
+            letter-spacing: 5px;
+            color: #e85d26;
+            margin-bottom: 16px;
+            font-weight: 700;
+            animation: fadeUp 0.5s ease-out;
+        }
+
+        .winner-name {
+            font-size: 4rem;
+            font-weight: 900;
+            animation: revealWinner 0.8s cubic-bezier(0.22, 1, 0.36, 1);
+            color: #fff;
+            line-height: 1.1;
+            word-break: break-word;
+            text-align: center;
+            text-shadow: 0 0 60px rgba(232, 93, 38, 0.3);
+        }
+
+        @keyframes revealWinner {
+            0% { transform: scale(0) rotate(-5deg); opacity: 0; }
+            100% { transform: scale(1) rotate(0deg); opacity: 1; }
+        }
+
+        @keyframes fadeUp {
+            0% { transform: translateY(20px); opacity: 0; }
+            100% { transform: translateY(0); opacity: 1; }
+        }
+
+        .btn {
+            padding: 18px 56px;
+            border: none;
+            border-radius: 60px;
+            font-size: 1rem;
+            font-weight: 700;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            letter-spacing: 2px;
+            text-transform: uppercase;
+            font-family: 'Montserrat', sans-serif;
+        }
+
+        .btn-primary {
+            background: #e85d26;
+            color: #fff;
+            box-shadow: 0 8px 40px rgba(232, 93, 38, 0.4);
+        }
+
+        .btn-primary:hover:not(:disabled) {
+            transform: translateY(-3px) scale(1.02);
+            box-shadow: 0 14px 50px rgba(232, 93, 38, 0.55);
+            background: #f06a33;
+        }
+
+        .btn-primary:active:not(:disabled) {
+            transform: translateY(0) scale(0.98);
+        }
+
+        .btn-primary:disabled {
+            opacity: 0.2;
+            cursor: not-allowed;
+        }
+
+        .btn-secondary {
+            background: transparent;
+            color: rgba(255,255,255,0.5);
+            border: 1px solid rgba(255, 255, 255, 0.12);
+            padding: 10px 24px;
+            font-size: 0.75rem;
+        }
+
+        .btn-secondary:hover {
+            background: rgba(255, 255, 255, 0.06);
+            color: #fff;
+        }
+
+        .actions-row {
+            display: flex;
+            gap: 12px;
+            justify-content: center;
+            margin-top: 20px;
+            flex-wrap: wrap;
+        }
+
+        /* History */
+        .history-section {
+            margin-top: 40px;
+            width: 100%;
+            max-width: 500px;
+        }
+
+        .history-section h3 {
+            font-size: 0.65rem;
+            text-transform: uppercase;
+            letter-spacing: 3px;
+            color: rgba(255,255,255,0.25);
+            margin-bottom: 12px;
+            text-align: center;
+            font-weight: 700;
+        }
+
+        .history-list {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            justify-content: center;
+        }
+
+        .history-item {
+            background: rgba(232, 93, 38, 0.1);
+            border: 1px solid rgba(232, 93, 38, 0.15);
+            padding: 6px 16px;
+            border-radius: 20px;
+            font-size: 0.78rem;
+            font-weight: 600;
+        }
+
+        .history-item .order {
+            color: #e85d26;
+            margin-right: 4px;
+            font-weight: 700;
+        }
+
+        /* Branding bottom */
+        .brand-footer {
+            position: absolute;
+            bottom: 24px;
+            right: 32px;
+            font-size: 0.75rem;
+            font-weight: 900;
+            letter-spacing: 1px;
+            opacity: 0.15;
+            z-index: 1;
+        }
+
+        @media (max-width: 768px) {
+            .layout {
+                flex-direction: column;
+            }
+            .sidebar {
+                width: 100%;
+                min-width: unset;
+                max-height: 200px;
+                border-right: none;
+                border-bottom: 1px solid rgba(255,255,255,0.06);
+                padding: 16px;
+            }
+            .main {
+                padding: 30px 20px;
+            }
+            .winner-name { font-size: 2.4rem; }
+            .countdown { font-size: 7rem; }
+            .sorteio-display { min-height: 180px; }
+        }
+    </style>
+</head>
+<body>
+    <canvas id="confetti-canvas"></canvas>
+
+    <div class="layout">
+        <!-- Sidebar: Upload + Participantes -->
+        <div class="sidebar">
+            <div class="sidebar-header">
+                <img class="logo-img" src="logo-almah.png" alt="Almah">
+                <div class="logo-subtitle">Sorteio</div>
+            </div>
+
+            <div>
+                <div class="section-label">Carregar lista</div>
+                <div class="upload-area" id="uploadArea">
+                    <input type="file" accept=".csv,.txt" id="fileInput">
+                    <div class="upload-label">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+                        Importar CSV
+                    </div>
+                    <div class="upload-sub">Arraste ou clique para selecionar</div>
+                </div>
+                <div class="file-info" id="fileInfo"></div>
+            </div>
+
+            <div class="section-label">Participantes</div>
+            <div id="participantsList">
+                <div class="empty-state">Nenhum arquivo carregado</div>
+            </div>
+        </div>
+
+        <!-- Main: Sorteio -->
+        <div class="main">
+            <div class="sorteio-wrapper">
+                <div class="main-title">Sorteio</div>
+                <div class="sorteio-display" id="sorteioDisplay">
+                    <span class="placeholder">Importe um CSV para iniciar</span>
+                </div>
+                <button class="btn btn-primary" id="btnSortear" disabled>Sortear</button>
+                <div class="actions-row">
+                    <button class="btn btn-secondary" id="btnReset" style="display:none;">Resetar</button>
+                </div>
+                <div class="history-section" id="historySection" style="display:none;">
+                    <h3>Sorteados anteriores</h3>
+                    <div class="history-list" id="historyList"></div>
+                </div>
+            </div>
+            <div class="brand-footer">
+                <img src="logo-almah.png" alt="Almah" style="width:80px;opacity:0.3;">
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // State
+        let participants = [];
+        let drawn = [];
+        let isAnimating = false;
+
+        // DOM
+        const fileInput = document.getElementById('fileInput');
+        const fileInfo = document.getElementById('fileInfo');
+        const participantsList = document.getElementById('participantsList');
+        const sorteioDisplay = document.getElementById('sorteioDisplay');
+        const btnSortear = document.getElementById('btnSortear');
+        const btnReset = document.getElementById('btnReset');
+        const historySection = document.getElementById('historySection');
+        const historyList = document.getElementById('historyList');
+        const canvas = document.getElementById('confetti-canvas');
+        const ctx = canvas.getContext('2d');
+
+        // Resize canvas
+        function resizeCanvas() {
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+        }
+        window.addEventListener('resize', resizeCanvas);
+        resizeCanvas();
+
+        // CSV Upload
+        fileInput.addEventListener('change', (e) => {
+            const file = e.target.files[0];
+            if (!file) return;
+
+            const reader = new FileReader();
+            reader.onload = (ev) => {
+                const text = ev.target.result;
+                const lines = text.split(/\r?\n/).map(l => l.trim()).filter(l => l.length > 0);
+
+                participants = [];
+                for (let i = 0; i < lines.length; i++) {
+                    const cols = lines[i].split(/[,;]/);
+                    const name = cols[0].replace(/^["']|["']$/g, '').trim();
+                    if (name) participants.push(name);
+                }
+
+                if (participants.length > 1) {
+                    const first = participants[0].toLowerCase();
+                    if (['nome', 'name', 'cliente', 'client', 'participante', 'nome completo', 'nomes'].includes(first)) {
+                        participants.shift();
+                    }
+                }
+
+                drawn = [];
+                fileInfo.textContent = `${participants.length} participantes`;
+                fileInfo.classList.add('visible');
+                renderParticipants();
+                updateSortearButton();
+                sorteioDisplay.innerHTML = '<span class="placeholder">Pronto! Clique em Sortear</span>';
+                historySection.style.display = 'none';
+                historyList.innerHTML = '';
+                btnReset.style.display = 'none';
+            };
+            reader.readAsText(file, 'UTF-8');
+        });
+
+        function renderParticipants() {
+            if (participants.length === 0) {
+                participantsList.innerHTML = '<div class="empty-state">Nenhum arquivo carregado</div>';
+                return;
+            }
+            const remaining = participants.filter(n => !drawn.includes(n)).length;
+            participantsList.innerHTML =
+                '<div class="participant-count">' + remaining + ' de ' + participants.length + ' restantes</div>' +
+                '<div class="participants-list">' +
+                participants.map((name, i) => {
+                    const isDrawn = drawn.includes(name);
+                    return `<div class="participant-item ${isDrawn ? 'drawn' : ''}">
+                        <span class="num">${String(i + 1).padStart(2, '0')}</span>
+                        <span>${name}</span>
+                    </div>`;
+                }).join('') + '</div>';
+        }
+
+        function updateSortearButton() {
+            const remaining = participants.filter(n => !drawn.includes(n));
+            btnSortear.disabled = remaining.length === 0 || isAnimating;
+        }
+
+        // Sorteio
+        btnSortear.addEventListener('click', () => {
+            if (isAnimating) return;
+            const remaining = participants.filter(n => !drawn.includes(n));
+            if (remaining.length === 0) return;
+
+            isAnimating = true;
+            btnSortear.disabled = true;
+
+            const winnerIndex = Math.floor(Math.random() * remaining.length);
+            const winner = remaining[winnerIndex];
+
+            // Name shuffle effect before countdown
+            let shuffleCount = 0;
+            const maxShuffles = 15;
+            const shuffleInterval = setInterval(() => {
+                const randomName = remaining[Math.floor(Math.random() * remaining.length)];
+                sorteioDisplay.innerHTML = `<div style="font-size:2.5rem;font-weight:700;opacity:0.15;color:#e85d26">${randomName}</div>`;
+                shuffleCount++;
+                if (shuffleCount >= maxShuffles) {
+                    clearInterval(shuffleInterval);
+                    startCountdown(winner);
+                }
+            }, 80);
+        });
+
+        function startCountdown(winner) {
+            let count = 3;
+            sorteioDisplay.innerHTML = `<span class="countdown">${count}</span>`;
+
+            const countInterval = setInterval(() => {
+                count--;
+                if (count > 0) {
+                    sorteioDisplay.innerHTML = `<span class="countdown">${count}</span>`;
+                } else {
+                    clearInterval(countInterval);
+                    setTimeout(() => {
+                        sorteioDisplay.innerHTML = `
+                            <div style="text-align:center">
+                                <div class="winner-label">Sorteado</div>
+                                <div class="winner-name">${winner}</div>
+                            </div>
+                        `;
+                        launchConfetti();
+                        drawn.push(winner);
+                        renderParticipants();
+                        updateHistory();
+                        btnReset.style.display = '';
+                        isAnimating = false;
+                        updateSortearButton();
+                    }, 400);
+                }
+            }, 900);
+        }
+
+        // Reset
+        btnReset.addEventListener('click', () => {
+            drawn = [];
+            renderParticipants();
+            historySection.style.display = 'none';
+            historyList.innerHTML = '';
+            btnReset.style.display = 'none';
+            sorteioDisplay.innerHTML = '<span class="placeholder">Pronto! Clique em Sortear</span>';
+            updateSortearButton();
+        });
+
+        function updateHistory() {
+            historySection.style.display = '';
+            historyList.innerHTML = drawn.map((name, i) => `
+                <span class="history-item">
+                    <span class="order">${i + 1}.</span>${name}
+                </span>
+            `).join('');
+        }
+
+        // ---- Confetti Engine ----
+        let confettiPieces = [];
+        let confettiRunning = false;
+
+        function launchConfetti() {
+            confettiPieces = [];
+            const colors = ['#e85d26', '#f7943e', '#fff', '#ff6b3d', '#ffd700', '#ff4500', '#ffb347'];
+
+            for (let i = 0; i < 250; i++) {
+                confettiPieces.push({
+                    x: canvas.width / 2 + (Math.random() - 0.5) * 300,
+                    y: canvas.height / 2,
+                    vx: (Math.random() - 0.5) * 24,
+                    vy: -(Math.random() * 20 + 5),
+                    color: colors[Math.floor(Math.random() * colors.length)],
+                    size: Math.random() * 8 + 4,
+                    rotation: Math.random() * 360,
+                    rotSpeed: (Math.random() - 0.5) * 14,
+                    gravity: 0.25 + Math.random() * 0.15,
+                    opacity: 1,
+                    shape: Math.random() > 0.5 ? 'rect' : 'circle'
+                });
+            }
+
+            if (!confettiRunning) {
+                confettiRunning = true;
+                animateConfetti();
+            }
+        }
+
+        function animateConfetti() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            let alive = false;
+
+            for (const p of confettiPieces) {
+                p.x += p.vx;
+                p.vy += p.gravity;
+                p.y += p.vy;
+                p.rotation += p.rotSpeed;
+                p.vx *= 0.99;
+
+                if (p.y > canvas.height + 20) {
+                    p.opacity -= 0.02;
+                }
+
+                if (p.opacity <= 0) continue;
+                alive = true;
+
+                ctx.save();
+                ctx.globalAlpha = Math.max(0, p.opacity);
+                ctx.translate(p.x, p.y);
+                ctx.rotate((p.rotation * Math.PI) / 180);
+                ctx.fillStyle = p.color;
+
+                if (p.shape === 'rect') {
+                    ctx.fillRect(-p.size / 2, -p.size / 4, p.size, p.size / 2);
+                } else {
+                    ctx.beginPath();
+                    ctx.arc(0, 0, p.size / 2, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+                ctx.restore();
+            }
+
+            if (alive) {
+                requestAnimationFrame(animateConfetti);
+            } else {
+                confettiRunning = false;
+                ctx.clearRect(0, 0, canvas.width, canvas.height);
+            }
+        }
+    </script>
+</body>
+</html>
